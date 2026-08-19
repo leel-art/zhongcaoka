@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>种草卡 · 门店配置生成器（内部工具）</title>
+<style>
+  :root { --primary: #EA580C; --bg: #FAFAF8; --card: #FFF; --border: #E5E5DF; --text: #1A1A1A; --sec: #8E8E8E; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); padding: 20px 16px 60px; }
+  .wrap { max-width: 680px; margin: 0 auto; }
+  h1 { font-size: 22px; font-weight: 800; }
+  .sub { color: var(--sec); font-size: 13px; margin: 4px 0 20px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+  .card h2 { font-size: 15px; color: var(--primary); margin-bottom: 14px; }
+  label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 12px; }
+  input, select, textarea {
+    width: 100%; margin-top: 5px; padding: 10px 12px;
+    border: 1px solid #E0DCD2; border-radius: 10px; font-size: 15px;
+    background: #FFFBEB; color: var(--text); outline: none; font-family: inherit;
+  }
+  textarea { font-size: 14px; line-height: 1.6; min-height: 180px; }
+  input:focus, select:focus, textarea:focus { border-color: var(--primary); background: #FFF; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .hint { font-size: 12px; color: var(--sec); margin-top: 6px; line-height: 1.5; }
+  button {
+    width: 100%; padding: 13px; margin-top: 14px; border: none; border-radius: 12px;
+    cursor: pointer; font-size: 15px; font-weight: 700; color: #FFF;
+    background: linear-gradient(135deg, #EA580C, #F97316); box-shadow: 0 4px 12px rgba(234,88,12,.3);
+  }
+  button:active { transform: scale(.98); }
+  button.ghost { background: #FFF; color: var(--primary); border: 1px solid var(--primary); box-shadow: none; }
+  .output { background: #1A1A1A; color: #E5E5E5; border-radius: 10px; padding: 12px; font-size: 12px; word-break: break-all; white-space: pre-wrap; line-height: 1.6; margin-top: 10px; }
+  .output.url { color: #7DD3FC; }
+  .out-label { font-size: 12px; font-weight: 700; color: var(--sec); margin-top: 12px; }
+  .danger { color: #DC2626; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🌱 种草卡 · 门店配置生成器</h1>
+  <div class="sub">内部工具，别发给顾客。每签一家新店，填一次 → 生成链接和菜单文件。</div>
+
+  <div class="card">
+    <h2>① 门店基本信息</h2>
+    <div class="row">
+      <label>店名（必填）<input id="name" placeholder="老灶火锅"></label>
+      <label>菜单标识 · 拼音（必填）<input id="slug" placeholder="laozhao"></label>
+    </div>
+    <label>门店地址<input id="address" placeholder="XX路XX号"></label>
+    <label>优惠信息（顾客发帖立享）<input id="offer" placeholder="发帖立减 20 元"></label>
+    <label>大众点评/抖音门店链接（选填，留空则不跳转）<input id="dpurl" placeholder="https://..."></label>
+  </div>
+
+  <div class="card">
+    <h2>② 选菜系，载入菜单模板</h2>
+    <label>菜系
+      <select id="cuisine"></select>
+    </label>
+    <div class="hint">载入后可在下面文本框里增删改。格式：<b>菜名|分类|备注(涮法)</b>，每行一道菜。</div>
+    <label>菜单菜品
+      <textarea id="dishes"></textarea>
+    </label>
+  </div>
+
+  <div class="card">
+    <h2>③ 生成结果</h2>
+    <button id="gen">⚡ 生成配置</button>
+
+    <div class="out-label">顾客访问链接 / NFC 写卡链接（写进 NFC 卡或生成二维码）：</div>
+    <div class="output url" id="outUrl"></div>
+
+    <div class="out-label">菜单文件名：</div>
+    <div class="output" id="outFilename"></div>
+
+    <div class="out-label">menu.json 内容（存成上面那个文件名，发给我上线）：</div>
+    <div class="output" id="outJson"></div>
+
+    <button class="ghost" id="copyJson">📋 复制 JSON</button>
+    <button class="ghost" id="downloadJson">⬇️ 下载 menu.json</button>
+  </div>
+</div>
+
+<script>
+// ==================== 多菜系菜单模板 ====================
+const CAT_EMOJI = { '锅底':'🍲','荤菜':'🥩','素菜':'🥬','丸子':'🍢','主食小吃':'🍚','主食':'🍚','饮品':'🧃','荤串':'🍢','素串':'🍆','海鲜':'🦐','凉菜':'🥗','热菜':'🍳','汤':'🍜','面':'🍜','小菜':'🥒','小吃':'🍡','奶茶系列':'🧋','果茶':'🍹','小料':'🫘' };
+
+const TEMPLATES = {
+  '火锅': {
+    锅底: ['牛油辣锅|锅底|', '番茄锅|锅底|', '菌汤锅|锅底|', '鸳鸯锅|锅底|'],
+    荤菜: ['毛肚|荤菜|涮8秒', '黄喉|荤菜|涮30秒', '肥牛|荤菜|涮10秒', '羊肉卷|荤菜|涮10秒', '鸭肠|荤菜|涮15秒', '虾滑|荤菜|煮3分钟', '鲜切牛肉|荤菜|涮10秒'],
+    素菜: ['土豆|素菜|', '藕片|素菜|', '豆皮|素菜|', '金针菇|素菜|', '娃娃菜|素菜|', '宽粉|素菜|'],
+    丸子: ['牛肉丸|丸子|煮5分钟', '鱼丸|丸子|煮4分钟', '蟹棒|丸子|煮2分钟', '午餐肉|丸子|即食'],
+    主食小吃: ['手工面|主食小吃|', '蛋炒饭|主食小吃|', '红糖糍粑|主食小吃|', '小酥肉|主食小吃|'],
+    饮品: ['酸梅汤|饮品|', '冰粉|饮品|']
+  },
+  '烧烤': {
+    荤串: ['羊肉串|荤串|', '牛肉串|荤串|', '五花肉|荤串|', '鸡翅|荤串|', '掌中宝|荤串|', '烤腰子|荤串|'],
+    素串: ['烤茄子|素串|', '烤韭菜|素串|', '烤金针菇|素串|', '烤玉米|素串|', '烤土豆片|素串|'],
+    海鲜: ['烤生蚝|海鲜|', '烤扇贝|海鲜|', '烤大虾|海鲜|', '烤鱿鱼|海鲜|'],
+    主食小吃: ['烤馒头片|主食小吃|', '炒方便面|主食小吃|', '烤面包|主食小吃|', '花甲粉|主食小吃|'],
+    饮品: ['扎啤|饮品|', '酸梅汤|饮品|', '王老吉|饮品|']
+  },
+  '奶茶饮品': {
+    奶茶系列: ['珍珠奶茶|奶茶系列|', '波霸奶茶|奶茶系列|', '椰果奶茶|奶茶系列|', '红豆奶茶|奶茶系列|', '芋圆奶茶|奶茶系列|'],
+    果茶: ['柠檬绿茶|果茶|', '百香果双响炮|果茶|', '杨枝甘露|果茶|', '满杯百香果|果茶|', '水果茶|果茶|'],
+    小料: ['珍珠|小料|', '椰果|小料|', '芋圆|小料|', '奶盖|小料|'],
+    小吃: ['鸡排|小吃|', '薯条|小吃|', '烤肠|小吃|', '鸡蛋仔|小吃|']
+  },
+  '中餐炒菜': {
+    凉菜: ['拍黄瓜|凉菜|', '凉拌木耳|凉菜|', '夫妻肺片|凉菜|', '口水鸡|凉菜|'],
+    热菜: ['宫保鸡丁|热菜|', '鱼香肉丝|热菜|', '回锅肉|热菜|', '麻婆豆腐|热菜|', '红烧肉|热菜|', '酸菜鱼|热菜|', '水煮肉片|热菜|', '干煸豆角|热菜|'],
+    汤: ['番茄蛋汤|汤|', '紫菜蛋花汤|汤|', '排骨汤|汤|'],
+    主食: ['米饭|主食|', '炒饭|主食|', '手工面|主食|', '馒头|主食|']
+  },
+  '面馆': {
+    面: ['牛肉面|面|', '炸酱面|面|', '红烧牛肉面|面|', '臊子面|面|', '西红柿鸡蛋面|面|', '油泼面|面|', '牛肉拉面|面|', '刀削面|面|'],
+    小菜: ['卤蛋|小菜|', '凉拌黄瓜|小菜|', '卤牛肉|小菜|', '凉皮|小菜|'],
+    饮品: ['冰峰|饮品|', '酸梅汤|饮品|', '豆浆|饮品|']
+  },
+  '小吃快餐': {
+    小吃: ['煎饼果子|小吃|', '烤冷面|小吃|', '炸鸡|小吃|', '汉堡|小吃|', '肉夹馍|小吃|', '凉皮|小吃|', '麻辣烫|小吃|', '关东煮|小吃|'],
+    饮品: ['可乐|饮品|', '豆浆|饮品|', '酸梅汤|饮品|']
+  }
+};
+
+const $ = id => document.getElementById(id);
+const cuisineSel = $('cuisine');
+Object.keys(TEMPLATES).forEach(k => {
+  const opt = document.createElement('option');
+  opt.value = k; opt.textContent = k;
+  cuisineSel.appendChild(opt);
+});
+
+function loadCuisine(key) {
+  const t = TEMPLATES[key];
+  const lines = [];
+  Object.keys(t).forEach(cat => { t[cat].forEach(line => lines.push(line)); });
+  $('dishes').value = lines.join('\n');
+}
+cuisineSel.addEventListener('change', () => loadCuisine(cuisineSel.value));
+loadCuisine(cuisineSel.value);
+
+// ==================== 解析与生成 ====================
+function parseDishes() {
+  const lines = $('dishes').value.split('\n').map(s => s.trim()).filter(Boolean);
+  const dishes = [];
+  const catOrder = [];
+  lines.forEach(line => {
+    const parts = line.split('|');
+    const name = (parts[0] || '').trim();
+    const category = (parts[1] || '其他').trim();
+    const cook = (parts[2] || '').trim();
+    if (!name) return;
+    if (catOrder.indexOf(category) === -1) catOrder.push(category);
+    dishes.push({ name, category, cook });
+  });
+  const categories = catOrder.map(c => ({ name: c, emoji: CAT_EMOJI[c] || '🍽️' }));
+  return { categories, dishes };
+}
+function buildMenuJson() {
+  const obj = parseDishes();
+  return JSON.stringify(obj, null, 2);
+}
+function buildUrl(slug) {
+  const base = 'https://leel-art.github.io/zhongcaoka/';
+  const params = new URLSearchParams();
+  params.set('name', $('name').value.trim());
+  if ($('address').value.trim()) params.set('address', $('address').value.trim());
+  if ($('offer').value.trim()) params.set('offer', $('offer').value.trim());
+  if ($('dpurl').value.trim()) params.set('dpurl', $('dpurl').value.trim());
+  params.set('menu', 'menu-' + slug + '.json');
+  return base + '?' + params.toString();
+}
+
+function copyText(text, ok) {
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(ok).catch(() => fallback(text, ok));
+  } else fallback(text, ok);
+}
+function fallback(text, ok) {
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); ok(); } catch (e) { alert('复制失败，请手动复制'); }
+  document.body.removeChild(ta);
+}
+
+$('gen').addEventListener('click', () => {
+  const name = $('name').value.trim();
+  const slug = $('slug').value.trim().toLowerCase();
+  if (!name) { alert('请先填店名'); return; }
+  if (!slug || !/^[a-z0-9-]+$/.test(slug)) { alert('菜单标识只能填拼音字母/数字，如 laozhao'); return; }
+  $('outUrl').textContent = buildUrl(slug);
+  $('outFilename').textContent = 'menu-' + slug + '.json';
+  $('outJson').textContent = buildMenuJson();
+});
+
+$('copyJson').addEventListener('click', () => {
+  const j = $('outJson').textContent;
+  if (!j) { alert('先点「生成配置」'); return; }
+  copyText(j, () => alert('已复制 JSON'));
+});
+
+$('downloadJson').addEventListener('click', () => {
+  const slug = $('slug').value.trim().toLowerCase();
+  const j = $('outJson').textContent;
+  if (!j) { alert('先点「生成配置」'); return; }
+  const blob = new Blob([j], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'menu-' + (slug || 'store') + '.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+</script>
+</body>
+</html>

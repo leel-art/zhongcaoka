@@ -1,0 +1,39 @@
+{
+  "categories": [
+    { "name": "锅底", "emoji": "🍲" },
+    { "name": "荤菜", "emoji": "🥩" },
+    { "name": "素菜", "emoji": "🥬" },
+    { "name": "丸子", "emoji": "🍢" },
+    { "name": "主食小吃", "emoji": "🍚" },
+    { "name": "饮品", "emoji": "🧃" }
+  ],
+  "dishes": [
+    { "name": "牛油辣锅", "category": "锅底", "cook": "", "tags": [] },
+    { "name": "番茄锅", "category": "锅底", "cook": "", "tags": [] },
+    { "name": "菌汤锅", "category": "锅底", "cook": "", "tags": [] },
+    { "name": "鸳鸯锅", "category": "锅底", "cook": "", "tags": ["新人推荐"] },
+    { "name": "毛肚", "category": "荤菜", "cook": "涮8秒", "tags": ["必点"] },
+    { "name": "黄喉", "category": "荤菜", "cook": "涮30秒", "tags": [] },
+    { "name": "肥牛", "category": "荤菜", "cook": "涮10秒", "tags": ["必点"] },
+    { "name": "羊肉卷", "category": "荤菜", "cook": "涮10秒", "tags": [] },
+    { "name": "鸭肠", "category": "荤菜", "cook": "涮15秒", "tags": [] },
+    { "name": "虾滑", "category": "荤菜", "cook": "煮3分钟", "tags": ["必点"] },
+    { "name": "鲜切牛肉", "category": "荤菜", "cook": "涮10秒", "tags": [] },
+    { "name": "土豆", "category": "素菜", "cook": "", "tags": [] },
+    { "name": "藕片", "category": "素菜", "cook": "", "tags": [] },
+    { "name": "豆皮", "category": "素菜", "cook": "", "tags": [] },
+    { "name": "金针菇", "category": "素菜", "cook": "", "tags": [] },
+    { "name": "娃娃菜", "category": "素菜", "cook": "", "tags": [] },
+    { "name": "宽粉", "category": "素菜", "cook": "", "tags": [] },
+    { "name": "牛肉丸", "category": "丸子", "cook": "煮5分钟", "tags": ["必点"] },
+    { "name": "鱼丸", "category": "丸子", "cook": "煮4分钟", "tags": [] },
+    { "name": "蟹棒", "category": "丸子", "cook": "煮2分钟", "tags": [] },
+    { "name": "午餐肉", "category": "丸子", "cook": "即食", "tags": [] },
+    { "name": "手工面", "category": "主食小吃", "cook": "", "tags": [] },
+    { "name": "蛋炒饭", "category": "主食小吃", "cook": "", "tags": [] },
+    { "name": "红糖糍粑", "category": "主食小吃", "cook": "", "tags": ["新人推荐"] },
+    { "name": "小酥肉", "category": "主食小吃", "cook": "", "tags": ["必点"] },
+    { "name": "酸梅汤", "category": "饮品", "cook": "", "tags": [] },
+    { "name": "冰粉", "category": "饮品", "cook": "", "tags": [] }
+  ]
+}

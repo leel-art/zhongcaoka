@@ -2,426 +2,565 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>AI 种草卡 · 发帖立享优惠</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>种草卡 · 发帖立享优惠</title>
+<!--
+  点菜式交互模式参考：八合里·好评助手（无开源协议，仅参考产品形态，代码为独立实现）
+  写作风格原则（去AI味/真实感）参考：Rating-Generator (MIT License)
+  https://github.com/RainbowLand6/Rating-Generator
+-->
 <style>
+  :root {
+    --primary: #EA580C;
+    --bg: #FAFAF8;
+    --card: #FFFFFF;
+    --text: #1A1A1A;
+    --text-secondary: #8E8E8E;
+    --border: #EBEBE5;
+    --selected: #FDF0EE;
+  }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
-    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-    background: linear-gradient(180deg, #fff7ed 0%, #fffbeb 100%);
-    min-height: 100vh;
-    color: #1f2937;
-    -webkit-tap-highlight-color: transparent;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--text); min-height: 100vh;
+    -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased;
+    padding-bottom: calc(84px + env(safe-area-inset-bottom, 20px));
   }
-  .wrap { max-width: 480px; margin: 0 auto; padding: 20px 16px 40px; }
+  .container { max-width: 420px; margin: 0 auto; padding: 14px 14px 8px; }
 
-  header { text-align: center; margin-bottom: 12px; }
-  .logo {
-    font-size: 24px; font-weight: 800;
-    background: linear-gradient(135deg, #ea580c, #f59e0b);
-    -webkit-background-clip: text; background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
-  .shop-name { font-size: 15px; font-weight: 700; color: #78350f; margin-top: 4px; }
+  .header { text-align: center; padding: 6px 0 2px; }
+  .header .brand { font-size: 20px; font-weight: 700; letter-spacing: .3px; }
+  .header .brand span { color: var(--primary); }
+  .header .subtitle { font-size: 12px; color: var(--text-secondary); margin-top: 3px; }
 
-  /* 利益点横幅：进页第一眼看到 */
+  /* 利益点横幅 */
   .banner {
-    background: linear-gradient(135deg, #ea580c, #f97316);
-    color: #fff; border-radius: 14px;
-    padding: 14px 16px; margin-bottom: 14px;
-    text-align: center; font-size: 17px; font-weight: 800;
-    box-shadow: 0 4px 14px rgba(234, 88, 12, .35);
+    background: linear-gradient(135deg, #EA580C, #F97316);
+    color: #FFF; border-radius: 12px; padding: 12px 14px;
+    margin: 10px 0 12px; text-align: center;
+    font-size: 15px; font-weight: 700;
+    box-shadow: 0 3px 10px rgba(234, 88, 12, .3);
   }
 
-  .card {
-    background: #fff; border-radius: 16px;
-    box-shadow: 0 4px 16px rgba(234, 88, 12, .08);
-    padding: 16px; margin-bottom: 14px;
+  /* 文案预览卡 */
+  .review-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 14px; margin-bottom: 12px; min-height: 96px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.03); position: relative;
   }
-  .card h3 { font-size: 15px; color: #78350f; margin-bottom: 12px; }
-
-  label { display: block; font-size: 13px; font-weight: 600; color: #78350f; margin-bottom: 10px; }
-  input {
-    display: block; width: 100%; margin-top: 5px;
-    padding: 10px 12px; border: 1px solid #fed7aa; border-radius: 10px;
-    font-size: 16px; background: #fffbeb; color: #1f2937; outline: none;
+  .platform-tabs { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 10px; scrollbar-width: none; }
+  .platform-tabs::-webkit-scrollbar { display: none; }
+  .p-tab {
+    flex-shrink: 0; padding: 5px 12px; border-radius: 16px; font-size: 12px; font-weight: 500;
+    background: var(--card); border: 1px solid var(--border); cursor: pointer;
+    user-select: none; white-space: nowrap; transition: all .15s; color: var(--text-secondary);
   }
-  input:focus { border-color: #ea580c; background: #fff; }
-
-  button {
-    width: 100%; padding: 13px; border: none; border-radius: 12px; cursor: pointer;
-    font-size: 16px; font-weight: 700; color: #fff;
-    background: linear-gradient(135deg, #ea580c, #f59e0b);
-    box-shadow: 0 4px 12px rgba(234, 88, 12, .3);
+  .p-tab.active { background: var(--text); color: #FFF; border-color: var(--text); }
+  .review-text { font-size: 14px; line-height: 1.7; color: var(--text-secondary); white-space: pre-wrap; word-break: break-word; min-height: 48px; }
+  .review-text.done { color: var(--text); }
+  .loading-pulse { animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .4; } }
+  .review-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .review-actions button {
+    flex: 1; padding: 10px 0; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--card); font-size: 13px; cursor: pointer; color: var(--text-secondary);
+    transition: all .15s;
   }
-  button:active { transform: scale(.98); }
-  button.mini {
-    width: auto; padding: 6px 12px; font-size: 13px; background: #fff;
-    color: #ea580c; border: 1px solid #ea580c; box-shadow: none; border-radius: 8px;
-  }
-  button.ghost {
-    background: #fff; color: #059669; border: 1px solid #059669;
-    box-shadow: none; margin-top: 10px; font-size: 15px;
-  }
-
-  /* 表单折叠头 */
-  .form-head { display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 700; color: #78350f; }
-  .form-head .toggle { font-size: 13px; color: #ea580c; font-weight: 600; cursor: pointer; }
-  .form-body { margin-top: 10px; }
-
-  /* 三步引导 */
-  .step { display: flex; gap: 12px; margin-bottom: 14px; }
-  .step:last-child { margin-bottom: 0; }
-  .num {
-    flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%;
-    background: linear-gradient(135deg, #ea580c, #f59e0b);
-    color: #fff; font-size: 14px; font-weight: 800;
-    display: flex; align-items: center; justify-content: center;
-  }
-  .step div { font-size: 13px; line-height: 1.6; color: #57534e; }
-  .step b { font-size: 14px; color: #1f2937; }
-
-  /* 文案结果 */
-  .head-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-  .head-row b { font-size: 15px; color: #78350f; }
-  .result { margin-bottom: 12px; padding: 13px; border-radius: 12px; background: #fafaf9; border: 1px solid #f5f5f4; }
-  .result:last-of-type { margin-bottom: 0; }
-  .platform {
-    display: inline-block; font-size: 11px; font-weight: 700;
-    padding: 2px 9px; border-radius: 999px; color: #fff; margin-bottom: 7px;
-  }
-  .p-douyin { background: #111827; }
-  .p-xhs { background: #ff2442; }
-  .p-pyq { background: #07c160; }
-  .text { font-size: 13px; line-height: 1.7; white-space: pre-wrap; word-break: break-all; }
-  .copy {
-    width: auto; padding: 6px 14px; margin-top: 9px;
-    font-size: 12px; background: #fff; color: #ea580c;
-    border: 1px solid #ea580c; box-shadow: none; border-radius: 8px;
+  .review-actions button:active { background: #F5F5F0; }
+  .review-actions button.primary { border-color: var(--primary); color: var(--primary); font-weight: 600; }
+  .voucher-hint {
+    text-align: center; margin: 10px 0 12px; font-size: 13px; font-weight: 600;
+    color: #059669; cursor: pointer; display: none;
   }
 
-  /* 平台发布按钮 */
-  .platform-btns { display: flex; gap: 10px; }
-  .pb {
-    flex: 1; padding: 12px 0; font-size: 15px;
-    box-shadow: 0 3px 10px rgba(0,0,0,.15);
+  /* 分类 tabs */
+  .category-tabs {
+    display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 8px;
+    scrollbar-width: none; -ms-overflow-style: none; -webkit-overflow-scrolling: touch;
   }
-  .pb-douyin { background: #111827; }
-  .pb-xhs { background: #ff2442; }
-  .pb-pyq { background: #07c160; }
+  .category-tabs::-webkit-scrollbar { display: none; }
+  .cat-tab {
+    flex-shrink: 0; padding: 7px 13px; border-radius: 18px; font-size: 13px; font-weight: 500;
+    background: var(--card); border: 1px solid var(--border); cursor: pointer;
+    transition: all .15s; user-select: none; white-space: nowrap;
+    display: flex; align-items: center; gap: 4px;
+  }
+  .cat-tab .badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 17px; height: 17px; border-radius: 9px;
+    background: #EEE; font-size: 10px; font-weight: 600; color: var(--text-secondary); padding: 0 4px;
+  }
+  .cat-tab.active { background: var(--text); color: #FFF; border-color: var(--text); }
+  .cat-tab.active .badge { background: rgba(255,255,255,.25); color: #FFF; }
 
-  .tip { font-size: 12px; color: #d97706; margin-top: 10px; line-height: 1.6; }
+  /* 菜品网格 */
+  .dish-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 10px; }
+  .dish-item {
+    padding: 10px 6px; border-radius: 10px; border: 1.5px solid var(--border);
+    background: var(--card); font-size: 13px; text-align: center; cursor: pointer;
+    transition: all .12s; user-select: none; position: relative;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 48px; gap: 3px;
+  }
+  .dish-item:active { transform: scale(.96); }
+  .dish-item .name { font-weight: 500; color: var(--text); line-height: 1.3; }
+  .dish-item .cook { font-size: 10px; color: var(--text-secondary); }
+  .dish-item .tag-dot {
+    position: absolute; top: 5px; right: 5px; width: 6px; height: 6px;
+    border-radius: 50%; background: var(--primary);
+  }
+  .dish-item.selected { border-color: var(--primary); background: var(--selected); box-shadow: 0 0 0 1px var(--primary) inset; }
+  .dish-item.selected .name { color: var(--primary); font-weight: 600; }
+  .dish-item.selected::after {
+    content: '✓'; position: absolute; top: 3px; right: 6px;
+    font-size: 11px; color: var(--primary); font-weight: 700;
+  }
+  .hint { font-size: 12px; color: var(--text-secondary); text-align: center; padding: 2px 0 8px; }
+
+  /* 底部生成栏 */
+  .bottom-bar {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+    background: var(--card); border-top: 1px solid var(--border);
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+    display: flex; align-items: center; gap: 10px;
+  }
+  .bottom-bar .selected-count { font-size: 13px; color: var(--text-secondary); white-space: nowrap; min-width: 68px; }
+  .bottom-bar .selected-count span { color: var(--text); font-weight: 600; }
+  .btn-generate {
+    flex: 1; padding: 13px 0; border-radius: 12px; font-size: 15px; font-weight: 600;
+    cursor: pointer; transition: all .15s; border: none; letter-spacing: .3px;
+    background: linear-gradient(135deg, #EA580C, #F97316); color: #FFF; text-align: center;
+  }
+  .btn-generate:active { transform: scale(.97); }
+  .btn-generate:disabled { background: #D5D5CF; color: #999; cursor: not-allowed; }
+  .btn-generate.loading { pointer-events: none; opacity: .85; }
 
   /* 优惠凭证 */
-  .voucher { text-align: center; border: 2px dashed #ea580c; }
-  .v-title { font-size: 15px; font-weight: 800; color: #ea580c; }
-  .v-shop { font-size: 18px; font-weight: 800; margin-top: 8px; }
-  .v-offer { font-size: 14px; color: #78350f; margin-top: 6px; }
-  .v-code {
-    font-size: 30px; font-weight: 900; letter-spacing: 6px;
-    color: #ea580c; margin-top: 10px;
+  .voucher-card {
+    display: none; text-align: center; border: 2px dashed var(--primary);
+    background: var(--card); border-radius: 12px; padding: 16px; margin: 12px 0;
   }
-  .v-date { font-size: 12px; color: #a8a29e; margin-top: 6px; }
-  .voucher .tip { color: #78716c; }
+  .voucher-card.show { display: block; }
+  .v-title { font-size: 14px; font-weight: 800; color: var(--primary); }
+  .v-shop { font-size: 18px; font-weight: 800; margin-top: 6px; }
+  .v-offer { font-size: 13px; color: #78350F; margin-top: 4px; }
+  .v-code { font-size: 28px; font-weight: 900; letter-spacing: 6px; color: var(--primary); margin-top: 8px; }
+  .v-date { font-size: 11px; color: #A8A29E; margin-top: 5px; }
 
-  footer { text-align: center; font-size: 12px; color: #a8a29e; margin-top: 16px; line-height: 1.6; }
+  .toast {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) translateY(10px);
+    background: rgba(0,0,0,.82); color: #FFF; padding: 10px 22px; border-radius: 8px;
+    font-size: 14px; opacity: 0; transition: all .25s; pointer-events: none; z-index: 100;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, -50%) translateY(0); }
+  .footer { text-align: center; padding: 8px 0 2px; font-size: 10px; color: #CCC; }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div class="logo">🌱 AI 种草卡</div>
-    <div class="shop-name" id="shopNameDisplay"></div>
-  </header>
 
-  <!-- 利益点前置：进页先看到优惠 -->
-  <div class="banner" id="benefitBanner" hidden>🎁 <span id="benefitText"></span></div>
+<div class="container">
+  <div class="header">
+    <div class="brand"><span id="shopName">种草卡</span><span>·</span>发帖立享优惠</div>
+    <div class="subtitle" id="shopAddress"></div>
+  </div>
 
-  <!-- 店信息：链接带参数时自动收起 -->
-  <section class="card" id="formCard">
-    <div class="form-head">
-      <span id="formTitle">📝 填写店信息</span>
-      <span class="toggle" id="toggleBtn">收起</span>
-    </div>
-    <div class="form-body" id="formBody">
-      <label>店名
-        <input id="name" placeholder="比如：老灶火锅">
-      </label>
-      <label>招牌菜
-        <input id="dish" placeholder="比如：鲜切毛肚">
-      </label>
-      <label>优惠信息（选填）
-        <input id="offer" placeholder="比如：发帖结账立减 20 元">
-      </label>
-      <label>特色（选填）
-        <input id="feature" placeholder="比如：锅底现炒、服务热情">
-      </label>
-    </div>
-    <button id="gen" style="margin-top:12px">✨ 生成种草文案</button>
-  </section>
+  <div class="banner" id="benefitBanner" style="display:none;">🎁 <span id="benefitText"></span></div>
 
-  <!-- 任务页：三步 -->
-  <section class="card">
-    <h3>📱 三步完成，结账立减</h3>
-    <div class="step">
-      <div class="num">1</div>
-      <div><b>拍张照片</b><br>门头 / 菜品 / 环境，拍你喜欢的</div>
+  <div class="review-card">
+    <div class="platform-tabs" id="platformTabs"></div>
+    <div class="review-text" id="reviewText">👆 点下面你吃过的菜，我来帮你写好评 ✨</div>
+    <div class="review-actions" id="reviewActions" style="display:none;">
+      <button id="copyBtn">📋 复制文案</button>
+      <button id="jumpBtn" class="primary">🚀 去发布</button>
     </div>
-    <div class="step">
-      <div class="num">2</div>
-      <div><b>生成文案</b><br>点上面按钮，挑一条喜欢的（可换一批）</div>
-    </div>
-    <div class="step">
-      <div class="num">3</div>
-      <div><b>发出去</b><br>选平台发布，带上本店定位，回来领凭证</div>
-    </div>
-  </section>
+    <div class="voucher-hint" id="voucherHint">✅ 我已发布，领取优惠凭证</div>
+  </div>
 
-  <!-- 文案结果 -->
-  <section class="card" id="results" hidden>
-    <div class="head-row">
-      <b>你的种草文案</b>
-      <button class="mini" id="reshuffle">🔄 换一批</button>
-    </div>
-    <div class="result">
-      <span class="platform p-douyin">抖音风</span>
-      <div class="text" id="t-douyin"></div>
-      <button class="copy" data-target="douyin">📋 复制这条</button>
-    </div>
-    <div class="result">
-      <span class="platform p-xhs">小红书风</span>
-      <div class="text" id="t-xhs"></div>
-      <button class="copy" data-target="xhs">📋 复制这条</button>
-    </div>
-    <div class="result">
-      <span class="platform p-pyq">朋友圈风</span>
-      <div class="text" id="t-pyq"></div>
-      <button class="copy" data-target="pyq">📋 复制这条</button>
-    </div>
-    <div class="tip">💡 把文案改成自己的话再发，流量更好，也更像真心推荐（平台不喜欢一模一样的广告文案）。</div>
-  </section>
+  <div class="category-tabs" id="categoryTabs"></div>
+  <div class="dish-grid" id="dishGrid"></div>
+  <div class="hint">选中你吃过的菜，文案会提到它们，更像真人写的</div>
 
-  <!-- 发布 + 凭证 -->
-  <section class="card" id="publishCard" hidden>
-    <h3>选平台发布（点一下自动复制文案）</h3>
-    <div class="platform-btns">
-      <button class="pb pb-douyin" data-kind="douyin">抖音</button>
-      <button class="pb pb-xhs" data-kind="xhs">小红书</button>
-      <button class="pb pb-pyq" data-kind="pyq">朋友圈</button>
-    </div>
-    <div class="tip" id="jumpTip"></div>
-    <button class="ghost" id="voucherBtn">✅ 我已发布，领取优惠凭证</button>
-  </section>
-
-  <!-- 优惠凭证 -->
-  <section class="card voucher" id="voucherCard" hidden>
+  <div class="voucher-card" id="voucherCard">
     <div class="v-title">🎁 优惠凭证</div>
     <div class="v-shop" id="vShop"></div>
     <div class="v-offer" id="vOffer"></div>
     <div class="v-code" id="vCode"></div>
     <div class="v-date" id="vDate"></div>
-    <div class="tip">结账时出示此页给收银员核销</div>
-  </section>
+  </div>
 
-  <footer>
-    本页由「AI 种草卡」自动生成<br>分享真实感受，拒绝虚假宣传
-  </footer>
+  <div class="footer">本页由「AI 种草卡」生成 · 分享真实感受</div>
 </div>
 
+<div class="bottom-bar">
+  <div class="selected-count">已选 <span id="countNum">0</span> 道菜</div>
+  <button class="btn-generate" id="generateBtn" disabled>🌟 生成文案</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
 <script>
-  // ---------- 从链接参数预填（每张 NFC 卡写不同链接，即为不同门店定制） ----------
-  const $ = id => document.getElementById(id);
-  const qs = new URLSearchParams(location.search);
-  const store = {
-    name: qs.get('name') || '',
-    dish: qs.get('dish') || '',
-    offer: qs.get('offer') || '',
-    feature: qs.get('feature') || ''
+// ==================== 配置：URL 参数（每张 NFC 卡写不同链接定制门店） ====================
+// 支持参数：name(店名) address(地址) offer(优惠) menu(菜单json路径) dpurl(大众点评店铺链接) dishes(预选菜,逗号分隔)
+const qs = new URLSearchParams(location.search);
+const CONFIG = {
+  shopName: qs.get('name') || '本店',
+  shopAddress: qs.get('address') || '',
+  offer: qs.get('offer') || '',
+  menuUrl: qs.get('menu') || 'menu-default.json',
+  dpUrl: qs.get('dpurl') || '',
+  preDishes: (qs.get('dishes') || '').split(',').map(s => s.trim()).filter(Boolean),
+};
+
+// ==================== 默认通用火锅菜单（可被 menu.json 覆盖） ====================
+const MENU_FALLBACK = {
+  categories: [
+    { name: '锅底', emoji: '🍲' }, { name: '荤菜', emoji: '🥩' }, { name: '素菜', emoji: '🥬' },
+    { name: '丸子', emoji: '🍢' }, { name: '主食小吃', emoji: '🍚' }, { name: '饮品', emoji: '🧃' }
+  ],
+  dishes: [
+    { name: '牛油辣锅', category: '锅底', cook: '', tags: [] },
+    { name: '番茄锅', category: '锅底', cook: '', tags: [] },
+    { name: '菌汤锅', category: '锅底', cook: '', tags: [] },
+    { name: '鸳鸯锅', category: '锅底', cook: '', tags: ['新人推荐'] },
+    { name: '毛肚', category: '荤菜', cook: '涮8秒', tags: ['必点'] },
+    { name: '黄喉', category: '荤菜', cook: '涮30秒', tags: [] },
+    { name: '肥牛', category: '荤菜', cook: '涮10秒', tags: ['必点'] },
+    { name: '羊肉卷', category: '荤菜', cook: '涮10秒', tags: [] },
+    { name: '鸭肠', category: '荤菜', cook: '涮15秒', tags: [] },
+    { name: '虾滑', category: '荤菜', cook: '煮3分钟', tags: ['必点'] },
+    { name: '鲜切牛肉', category: '荤菜', cook: '涮10秒', tags: [] },
+    { name: '土豆', category: '素菜', cook: '', tags: [] },
+    { name: '藕片', category: '素菜', cook: '', tags: [] },
+    { name: '豆皮', category: '素菜', cook: '', tags: [] },
+    { name: '金针菇', category: '素菜', cook: '', tags: [] },
+    { name: '娃娃菜', category: '素菜', cook: '', tags: [] },
+    { name: '宽粉', category: '素菜', cook: '', tags: [] },
+    { name: '牛肉丸', category: '丸子', cook: '煮5分钟', tags: ['必点'] },
+    { name: '鱼丸', category: '丸子', cook: '煮4分钟', tags: [] },
+    { name: '蟹棒', category: '丸子', cook: '煮2分钟', tags: [] },
+    { name: '午餐肉', category: '丸子', cook: '即食', tags: [] },
+    { name: '手工面', category: '主食小吃', cook: '', tags: [] },
+    { name: '蛋炒饭', category: '主食小吃', cook: '', tags: [] },
+    { name: '红糖糍粑', category: '主食小吃', cook: '', tags: ['新人推荐'] },
+    { name: '小酥肉', category: '主食小吃', cook: '', tags: ['必点'] },
+    { name: '酸梅汤', category: '饮品', cook: '', tags: [] },
+    { name: '冰粉', category: '饮品', cook: '', tags: [] }
+  ]
+};
+
+// ==================== 文案引擎：句式池 × 口感池 × 结尾池 ====================
+// 写作风格原则参考 Rating-Generator (MIT)：长短句混搭、逻辑跳跃、适度吐槽、emoji 穿插句中
+const OPENERS = [
+  '下班跟朋友过来搓一顿，饭点人不少，等了一小会儿',
+  '周末带家里人来吃，点了一桌子',
+  '路过看到门口排队就进来了，没踩雷',
+  '朋友安利了好几次，今天终于来了',
+  '第二次来了，还是这个味儿',
+  '看抖音找过来的，确实可以',
+  '天冷了就想吃口热乎的，直接来了这家'
+];
+const TASTE = {
+  '锅底': ['一上桌香味就上来了', '辣度刚好，不燥', '汤底很鲜，先喝了一碗', '越煮越入味'],
+  '荤菜': ['涮几秒就熟，嫩得很', '很新鲜，一点怪味没有', '份量给得实在', '蘸上酱料绝了'],
+  '素菜': ['吸饱了汤汁，特别入味', '很新鲜，脆生生的', '解腻刚刚好'],
+  '丸子': ['很弹牙，一咬还有汁', '煮几分钟刚刚好，劲道', '货真价实，不是淀粉丸子'],
+  '主食小吃': ['最后来一份收尾，管饱', '热乎的，趁热吃最香', '中规中矩，胜在实惠'],
+  '饮品': ['解辣刚刚好', '冰冰凉凉，配火锅正好'],
+  '通用': ['味道不错', '值得点', '没让我失望']
+};
+const CLOSERS = [
+  '{offer}，这波不亏',
+  '吃到扶墙出，下次还来',
+  '买单的时候发现{offer}，好感度拉满',
+  '最后没吃完还打包了，量是真大',
+  '人均还算实在，可以二刷'
+];
+const EMOJIS = ['😋', '🤤', '👍', '😂', '✨'];
+
+const state = {
+  menu: null,
+  selected: new Set(),
+  activeCat: 0,
+  activePlatform: 'dianping',
+  phase: 'idle',            // idle → generating → done
+  texts: {},                // 各平台文案
+  jumpTimer: null,
+};
+
+// ==================== 菜单加载与渲染 ====================
+async function loadMenu() {
+  try {
+    const resp = await fetch(CONFIG.menuUrl);
+    if (resp.ok) { state.menu = await resp.json(); return; }
+  } catch (e) {}
+  state.menu = MENU_FALLBACK;
+}
+function getCats() { return state.menu.categories; }
+function getDishesByCat(name) { return state.menu.dishes.filter(d => d.category === name); }
+function findDish(name) { return state.menu.dishes.find(d => d.name === name); }
+
+function renderTabs() {
+  const cats = getCats();
+  const html = cats.map((c, i) => {
+    const n = state.menu.dishes.filter(d => d.category === c.name && state.selected.has(d.name)).length;
+    return '<div class="cat-tab' + (i === state.activeCat ? ' active' : '') + '" data-idx="' + i + '">' +
+      '<span>' + c.emoji + '</span>' + c.name +
+      (n > 0 ? '<span class="badge">' + n + '</span>' : '') + '</div>';
+  }).join('');
+  document.getElementById('categoryTabs').innerHTML = html;
+}
+function renderGrid() {
+  const dishes = getDishesByCat(getCats()[state.activeCat].name);
+  const html = dishes.map(d => {
+    const sel = state.selected.has(d.name);
+    return '<div class="dish-item' + (sel ? ' selected' : '') + '" data-name="' + d.name + '">' +
+      (d.tags.indexOf('必点') > -1 && !sel ? '<div class="tag-dot"></div>' : '') +
+      '<span class="name">' + d.name + '</span>' +
+      (d.cook ? '<span class="cook">' + d.cook + '</span>' : '') + '</div>';
+  }).join('');
+  document.getElementById('dishGrid').innerHTML = html;
+}
+function updateBottomBar() {
+  const n = state.selected.size;
+  document.getElementById('countNum').textContent = n;
+  const btn = document.getElementById('generateBtn');
+  btn.disabled = (n === 0 || state.phase === 'generating');
+  if (state.phase === 'generating') {
+    btn.classList.add('loading');
+  } else {
+    btn.classList.remove('loading');
+    btn.textContent = state.phase === 'done' ? '🔄 重新生成' : '🌟 生成文案';
+  }
+}
+function refreshAll() { renderTabs(); renderGrid(); updateBottomBar(); }
+
+// ==================== 文案生成 ====================
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+function tasteOf(name) {
+  const d = findDish(name);
+  const pool = (d && TASTE[d.category]) || TASTE['通用'];
+  return pick(pool);
+}
+// 句中随机插入 emoji（不是句首装饰）
+function sprinkle(text) {
+  if (Math.random() < 0.35) {
+    const parts = text.split('。');
+    const i = 1 + Math.floor(Math.random() * Math.max(1, parts.length - 1));
+    if (i < parts.length) parts[i] = pick(EMOJIS) + parts[i];
+    return parts.join('。');
+  }
+  return text;
+}
+
+function buildDianping(dishes) {
+  const n = Math.min(dishes.length, 2 + (Math.random() < 0.5 ? 1 : 0)); // 2~3 道菜
+  const picked = shuffle(dishes).slice(0, n);
+  const offer = CONFIG.offer;
+  const closer = pick(CLOSERS).replace('{offer}', offer || '价格实惠');
+  let text = pick(OPENERS) + '。';
+  picked.forEach(d => { text += d + tasteOf(d) + '。'; });
+  text += closer + '。';
+  return sprinkle(text);
+}
+function buildDouyin(body) {
+  const tags = shuffle(['#同城美食', '#探店', '#火锅', '#本地生活', '#周末去哪儿']).slice(0, 3).join(' ');
+  return body + '\n\n📍' + CONFIG.shopName + '，定位在下面\n' + tags;
+}
+function buildXhs(dishes) {
+  const picked = shuffle(dishes.slice()).slice(0, Math.min(dishes.length, 3));
+  let text = '📌 ' + CONFIG.shopName + '｜点了一桌没踩雷\n\n';
+  picked.forEach(d => { text += '✔ ' + d + '：' + tasteOf(d) + '\n'; });
+  text += '\n' + (CONFIG.offer ? '💰 ' + CONFIG.offer : '🎫 到店问老板，可能有隐藏福利') + '\n';
+  text += '你们吃火锅必点什么？\n';
+  text += '#探店 #本地美食 #火锅';
+  return text;
+}
+function buildPyq(dishes) {
+  const picked = shuffle(dishes.slice()).slice(0, 2);
+  let text = '在' + CONFIG.shopName + '搓了一顿，' + picked[0] + '和' + (picked[1] || picked[0]) + '不错';
+  if (CONFIG.offer) text += '，' + CONFIG.offer;
+  return text + '。';
+}
+
+function generateAll() {
+  const dishes = Array.from(state.selected);
+  const dp = buildDianping(dishes);
+  state.texts = {
+    dianping: dp,
+    douyin: buildDouyin(dp),
+    xhs: buildXhs(dishes),
+    pyq: buildPyq(dishes)
   };
-  $('name').value = store.name;
-  $('dish').value = store.dish;
-  $('offer').value = store.offer;
-  $('feature').value = store.feature;
+}
 
-  function refreshHeader() {
-    const name = $('name').value.trim();
-    $('shopNameDisplay').textContent = name ? '🏠 ' + name : '';
-    const offer = $('offer').value.trim();
-    $('benefitBanner').hidden = !offer;
-    $('benefitText').textContent = offer ? ('发帖立享：' + offer) : '';
+// ==================== 平台切换与展示 ====================
+const PLATFORMS = [
+  { key: 'dianping', name: '⭐ 大众点评' },
+  { key: 'douyin', name: '🎵 抖音' },
+  { key: 'xhs', name: '📕 小红书' },
+  { key: 'pyq', name: '💬 朋友圈' }
+];
+function renderPlatformTabs() {
+  document.getElementById('platformTabs').innerHTML = PLATFORMS.map(p =>
+    '<div class="p-tab' + (p.key === state.activePlatform ? ' active' : '') + '" data-key="' + p.key + '">' + p.name + '</div>'
+  ).join('');
+}
+function renderText() {
+  const el = document.getElementById('reviewText');
+  if (state.phase === 'done') {
+    el.textContent = state.texts[state.activePlatform];
+    el.classList.add('done');
   }
-  refreshHeader();
-  ['name', 'offer'].forEach(id => $(id).addEventListener('input', refreshHeader));
+}
 
-  // 链接带店名参数时自动收起表单，页面更清爽
-  let collapsed = false;
-  function setCollapsed(c) {
-    collapsed = c;
-    $('formBody').style.display = c ? 'none' : 'block';
-    $('toggleBtn').textContent = c ? '✏️ 修改' : '收起';
-    if (c && $('name').value.trim()) {
-      $('formTitle').textContent = '🏠 ' + $('name').value.trim();
-    } else {
-      $('formTitle').textContent = '📝 填写店信息';
-    }
+function startLoading() {
+  const btn = document.getElementById('generateBtn');
+  let dots = 0;
+  const timer = setInterval(() => {
+    dots = (dots + 1) % 4;
+    btn.textContent = '⏳ 生成中' + '.'.repeat(dots);
+  }, 400);
+  return timer;
+}
+
+function handleGenerate() {
+  if (state.selected.size === 0 || state.phase === 'generating') return;
+  state.phase = 'generating';
+  const reviewText = document.getElementById('reviewText');
+  reviewText.textContent = '正在帮你写...';
+  reviewText.classList.add('loading-pulse');
+  reviewText.classList.remove('done');
+  document.getElementById('reviewActions').style.display = 'none';
+  document.getElementById('voucherHint').style.display = 'none';
+  refreshAll();
+  const timer = startLoading();
+  // 本地模板引擎，瞬时完成；模拟 500ms 让"生成中"有体感
+  setTimeout(() => {
+    clearInterval(timer);
+    generateAll();
+    state.phase = 'done';
+    renderPlatformTabs();
+    renderText();
+    reviewText.classList.remove('loading-pulse');
+    document.getElementById('reviewActions').style.display = 'flex';
+    document.getElementById('voucherHint').style.display = 'block';
+    refreshAll();
+    showToast('文案已生成，可以点「复制文案」啦 ✨');
+  }, 500);
+}
+
+// ==================== 复制 / 跳转 / 凭证 ====================
+function copyText(text, ok) {
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(ok).catch(() => fallbackCopy(text, ok));
+  } else {
+    fallbackCopy(text, ok);
   }
-  if (store.name) setCollapsed(true);
-  $('toggleBtn').addEventListener('click', () => setCollapsed(!collapsed));
-  $('name').addEventListener('input', () => { if (collapsed) setCollapsed(true); });
+}
+function fallbackCopy(text, ok) {
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); ok(); }
+  catch (e) { showToast('复制失败，请长按文案手动复制'); }
+  document.body.removeChild(ta);
+}
 
-  // ---------- 多套文案模板随机切换（避免顾客发一模一样的文案被限流） ----------
-  const TEMPLATES = {
-    douyin: [
-      (n, d, o, f) =>
-        '家人们，在咱县挖到一家被低估的火锅店——' + n + '🔥\n' +
-        d + '端上来还在冒热气，一口下去就两个字：真香😋\n' +
-        (o ? '💰 ' + o + '，这个羊毛得薅！\n' : '') +
-        '📍定位在下面，带上饭搭子冲！\n' +
-        '#同城美食 #探店 #火锅 #本地生活',
-      (n, d, o, f) =>
-        '下班不知道吃啥的看过来！' + n + '的' + d + '，吃过一次就惦记上了🍲\n' +
-        (o ? '💰 ' + o + '\n' : '') +
-        '店不大味很正，周末去也不用排队太久\n' +
-        '#同城美食 #探店 #火锅',
-      (n, d, o, f) =>
-        '本来是被朋友拉去的，结果' + d + '一上来我服了👍\n' +
-        n + '，' + (o ? '💰 ' + o + '\n' : '\n') +
-        '锅底越煮越香，配菜份量实在，冲就完了\n' +
-        '#同城美食 #探店 #火锅 #周末去哪儿'
-    ],
-    xhs: [
-      (n, d, o, f) =>
-        '📌 ' + n + '｜我私藏的本地火锅店\n' +
-        '🍲 ' + d + '：端上来热气腾腾，第一口就很惊喜，嫩而不散、香而不腻\n' +
-        '🏠 环境：' + (f || '干净亮堂，三两好友小聚刚刚好') + '\n' +
-        '💰 ' + (o || '店里有隐藏福利，到店问问老板') + '\n' +
-        '你们吃火锅必点啥？评论区告诉我👇\n' +
-        '#探店 #本地美食 #火锅 #县城美食',
-      (n, d, o, f) =>
-        '本县城人实名推荐' + n + '，真的可以冲\n' +
-        '🌶️ 锅底香而不燥，越煮越有味\n' +
-        '🥢 ' + d + '是招牌，份量实在不糊弄\n' +
-        (o ? '💰 ' + o + '\n' : '') +
-        '已经带家里人来过两次了，都说好\n' +
-        '#本地人推荐 #探店 #火锅 #周末去哪儿',
-      (n, d, o, f) =>
-        '路过' + n + '，被香味勾进去了😋\n' +
-        '🥢 必点' + d + '，第一次吃就记住了这个味道\n' +
-        '✨ ' + (f || '老板很实在，服务也热情') + '\n' +
-        (o ? '💰 ' + o + '\n' : '') +
-        '来之前以为就是普通小店，吃完真香了\n' +
-        '#探店日记 #本地美食 #火锅'
-    ],
-    pyq: [
-      (n, d, o, f) =>
-        '今天解锁' + n + '，' + d + '确实有两下子👍' +
-        (o ? ' ' + o + '，' : '，') + '路过的可以试试',
-      (n, d, o, f) =>
-        '晚饭在' + n + '解决的，' + d + '不错，' +
-        (f || '价格也实在') + (o ? '。' + o : '')
-    ]
-  };
-
-  // 当前展示的三条文案，供复制和跳转使用
-  let current = { douyin: '', xhs: '', pyq: '' };
-
-  function pickOne(arr) {
-    return arr[Math.floor(Math.random() * arr.length)];
+const JUMP = {
+  dianping: { scheme: null, guide: '已复制！请手动打开大众点评，粘贴发布好评。' },
+  douyin: { scheme: 'douyinopen://', guide: '已复制！若没自动打开抖音，请手动打开 → 发视频 → 粘贴文案 → 加定位。' },
+  xhs: { scheme: 'xhsdiscover://', guide: '已复制！若没自动打开小红书，请手动打开 → 发笔记 → 粘贴文案 → 加定位。' },
+  pyq: { scheme: null, guide: '已复制！打开微信 → 朋友圈 → 选照片 → 长按粘贴发布。' }
+};
+function jumpTo(key) {
+  const cfg = JUMP[key];
+  if (key === 'dianping' && CONFIG.dpUrl) { window.location.href = CONFIG.dpUrl; return; }
+  if (cfg.scheme) {
+    try { window.location.href = cfg.scheme; } catch (e) {}
   }
-  function buildAll() {
-    const n = $('name').value.trim() || '这家店';
-    const d = $('dish').value.trim() || '招牌菜';
-    const o = $('offer').value.trim();
-    const f = $('feature').value.trim();
-    current.douyin = pickOne(TEMPLATES.douyin)(n, d, o, f);
-    current.xhs = pickOne(TEMPLATES.xhs)(n, d, o, f);
-    current.pyq = pickOne(TEMPLATES.pyq)(n, d, o, f);
+  showToast(cfg.guide);
+}
+
+function todayStr() {
+  const t = new Date();
+  return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+}
+function showVoucher() {
+  const key = 'voucher_' + CONFIG.shopName + '_' + todayStr();
+  let code = localStorage.getItem(key);
+  if (!code) {
+    code = String(Math.floor(1000 + Math.random() * 9000));
+    localStorage.setItem(key, code);
   }
-  function render() {
-    buildAll();
-    $('t-douyin').textContent = current.douyin;
-    $('t-xhs').textContent = current.xhs;
-    $('t-pyq').textContent = current.pyq;
-    $('results').hidden = false;
-    $('publishCard').hidden = false;
-    $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  document.getElementById('vShop').textContent = CONFIG.shopName;
+  document.getElementById('vOffer').textContent = CONFIG.offer || '店内优惠';
+  document.getElementById('vCode').textContent = code;
+  document.getElementById('vDate').textContent = todayStr() + ' · 当日有效 · 出示给收银员';
+  document.getElementById('voucherCard').classList.add('show');
+  document.getElementById('voucherCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._timeout);
+  t._timeout = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ==================== 事件绑定 ====================
+document.getElementById('categoryTabs').addEventListener('click', e => {
+  const tab = e.target.closest('.cat-tab');
+  if (!tab) return;
+  state.activeCat = parseInt(tab.dataset.idx);
+  refreshAll();
+});
+document.getElementById('dishGrid').addEventListener('click', e => {
+  const item = e.target.closest('.dish-item');
+  if (!item || state.phase === 'generating') return;
+  const name = item.dataset.name;
+  if (state.selected.has(name)) state.selected.delete(name);
+  else state.selected.add(name);
+  refreshAll();
+});
+document.getElementById('generateBtn').addEventListener('click', handleGenerate);
+document.getElementById('platformTabs').addEventListener('click', e => {
+  const tab = e.target.closest('.p-tab');
+  if (!tab) return;
+  state.activePlatform = tab.dataset.key;
+  renderPlatformTabs();
+  renderText();
+});
+document.getElementById('copyBtn').addEventListener('click', () => {
+  copyText(state.texts[state.activePlatform], () => showToast('已复制！去发布吧 ✨'));
+});
+document.getElementById('jumpBtn').addEventListener('click', () => {
+  jumpTo(state.activePlatform);
+});
+document.getElementById('voucherHint').addEventListener('click', showVoucher);
+
+// ==================== 初始化 ====================
+(async () => {
+  document.getElementById('shopName').textContent = CONFIG.shopName;
+  document.getElementById('shopAddress').textContent = CONFIG.shopAddress;
+  if (CONFIG.offer) {
+    document.getElementById('benefitBanner').style.display = 'block';
+    document.getElementById('benefitText').textContent = '发帖立享：' + CONFIG.offer;
   }
-
-  $('gen').addEventListener('click', render);
-  $('reshuffle').addEventListener('click', render);
-
-  // ---------- 复制功能（兼容微信内置浏览器） ----------
-  function copyText(text, ok) {
-    if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(text).then(ok).catch(() => fallbackCopy(text, ok));
-    } else {
-      fallbackCopy(text, ok);
-    }
-  }
-  function fallbackCopy(text, ok) {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    try { document.execCommand('copy'); ok(); }
-    catch (e) { alert('复制失败，请长按文案手动复制'); }
-    document.body.removeChild(ta);
-  }
-
-  document.querySelectorAll('.copy').forEach(b =>
-    b.addEventListener('click', () => {
-      copyText(current[b.dataset.target], () => {
-        const old = b.textContent;
-        b.textContent = '✅ 已复制';
-        setTimeout(() => { b.textContent = old; }, 1500);
-      });
-    })
-  );
-
-  // ---------- 选平台发布：自动复制 + 尝试唤起 App ----------
-  const JUMP = {
-    douyin: { scheme: 'douyinopen://', name: '抖音', guide: '已复制文案。若没自动打开抖音，请手动打开 → 点"+"发布视频 → 长按粘贴文案 → 添加本店定位。' },
-    xhs: { scheme: 'xhsdiscover://', name: '小红书', guide: '已复制文案。若没自动打开小红书，请手动打开 → 点"+"发笔记 → 长按粘贴文案 → 添加本店定位。' },
-    pyq: { scheme: null, name: '朋友圈', guide: '已复制文案。打开微信 → 发现 → 朋友圈 → 点相机选照片 → 长按粘贴文案发布。' }
-  };
-
-  document.querySelectorAll('.pb').forEach(b =>
-    b.addEventListener('click', () => {
-      const kind = b.dataset.kind;
-      const cfg = JUMP[kind];
-      copyText(current[kind], () => {
-        $('jumpTip').textContent = cfg.guide;
-        if (cfg.scheme) {
-          // 尝试唤起 App，失败则停留在当前页，用户按提示手动操作
-          window.location.href = cfg.scheme;
-        }
-      });
-    })
-  );
-
-  // ---------- 优惠凭证（同一天同店同一码，防重复套利） ----------
-  function todayStr() {
-    const t = new Date();
-    return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
-  }
-  $('voucherBtn').addEventListener('click', () => {
-    const n = $('name').value.trim() || '本店';
-    const o = $('offer').value.trim() || '店内优惠';
-    const key = 'voucher_' + n + '_' + todayStr();
-    let code = localStorage.getItem(key);
-    if (!code) {
-      code = String(Math.floor(1000 + Math.random() * 9000));
-      localStorage.setItem(key, code);
-    }
-    $('vShop').textContent = n;
-    $('vOffer').textContent = o;
-    $('vCode').textContent = code;
-    $('vDate').textContent = todayStr() + ' · 当日有效';
-    $('voucherCard').hidden = false;
-    $('voucherCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  await loadMenu();
+  // 预选菜（URL 参数）
+  CONFIG.preDishes.forEach(name => {
+    if (state.menu.dishes.some(d => d.name === name)) state.selected.add(name);
   });
+  refreshAll();
+})();
 </script>
 </body>
 </html>
